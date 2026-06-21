@@ -3,6 +3,16 @@ import urllib.request, json, threading, time, sys, os, ctypes, math, subprocess
 from datetime import date
 from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
+try:
+    from bidi.algorithm import get_display as _bidi_display
+except ImportError:
+    _bidi_display = None
+
+def rtl(text):
+    if not text or _bidi_display is None:
+        return text
+    return _bidi_display(str(text))
+
 __version__ = "1.0.0"
 __author__  = "David Patlas"
 
@@ -225,7 +235,7 @@ class Widget(tk.Tk):
         bar.bind("<ButtonPress-1>", self._drag_start)
         bar.bind("<B1-Motion>",     self._drag_move)
 
-        tk.Label(bar, text="  ◈ יומי", bg=CARD, fg=ACCENT,
+        tk.Label(bar, text=rtl("  ◈ יומי"), bg=CARD, fg=ACCENT,
                  font=(FONT, 9, "bold")).pack(side="left", padx=4)
 
         for txt, fg, cmd in [
@@ -244,14 +254,14 @@ class Widget(tk.Tk):
         c = self._content
 
         # תאריך עברי
-        self.lbl_hdate = tk.Label(c, text="טוען...", bg=BG, fg=GOLD,
+        self.lbl_hdate = tk.Label(c, text=rtl("טוען..."), bg=BG, fg=GOLD,
                                    font=(FONT, 22, "bold"), anchor="e", justify="right")
         self.lbl_hdate.pack(fill="x")
 
         # פרשה
         row = tk.Frame(c, bg=BG)
         row.pack(fill="x", pady=(2, 0))
-        tk.Label(row, text="פרשת השבוע  ", bg=BG, fg=DIM,
+        tk.Label(row, text=rtl("פרשת השבוע  "), bg=BG, fg=DIM,
                  font=(FONT, 9), anchor="e").pack(side="right")
         self.lbl_parasha = tk.Label(row, text="", bg=BG, fg=PURPLE,
                                      font=(FONT, 13, "bold"), anchor="e")
@@ -260,7 +270,7 @@ class Widget(tk.Tk):
         self._sep(c)
 
         # זמני היום
-        tk.Label(c, text="זמני היום", bg=BG, fg=SUBTEXT,
+        tk.Label(c, text=rtl("זמני היום"), bg=BG, fg=SUBTEXT,
                  font=(FONT, 8, "bold"), anchor="e").pack(fill="x", pady=(0, 4))
 
         self.zmanim_vals = {}
@@ -282,14 +292,14 @@ class Widget(tk.Tk):
             val = tk.Label(row, text="─", bg=BG, fg=color,
                            font=(FONT, 11, "bold"), width=5, anchor="w")
             val.pack(side="left")
-            tk.Label(row, text=name, bg=BG, fg=color,
+            tk.Label(row, text=rtl(name), bg=BG, fg=color,
                      font=(FONT, 10), anchor="e").pack(side="right")
             self.zmanim_vals[name] = val
 
         self._sep(c)
 
         # פרויקטים
-        tk.Label(c, text="פרויקטים", bg=BG, fg=SUBTEXT,
+        tk.Label(c, text=rtl("פרויקטים"), bg=BG, fg=SUBTEXT,
                  font=(FONT, 8, "bold"), anchor="e").pack(fill="x", pady=(0, 4))
 
         self._projects_frame = tk.Frame(c, bg=BG)
@@ -298,7 +308,7 @@ class Widget(tk.Tk):
         self._sep(c)
 
         # הערות
-        tk.Label(c, text="הערות", bg=BG, fg=SUBTEXT,
+        tk.Label(c, text=rtl("הערות"), bg=BG, fg=SUBTEXT,
                  font=(FONT, 8, "bold"), anchor="e").pack(fill="x", pady=(0, 4))
 
         self._notes_frame = tk.Frame(c, bg=BG)
@@ -316,7 +326,7 @@ class Widget(tk.Tk):
                                    font=(FONT, 9), anchor="e")
         self.lbl_gdate.pack(fill="x")
 
-        tk.Label(c, text="נוצר על ידי דוד פטלס", bg=BG, fg=DIM,
+        tk.Label(c, text=rtl("נוצר על ידי דוד פטלס"), bg=BG, fg=DIM,
                  font=(FONT, 7), anchor="e").pack(fill="x", pady=(6, 0))
 
         # ידית גודל
@@ -343,12 +353,12 @@ class Widget(tk.Tk):
         # כותרת
         hdr = tk.Frame(p, bg=BG)
         hdr.pack(fill="x", pady=(0, 8))
-        tk.Label(hdr, text="✎  עריכה", bg=BG, fg=GOLD,
+        tk.Label(hdr, text=rtl("✎  עריכה"), bg=BG, fg=GOLD,
                  font=(FONT, 11, "bold")).pack(side="right")
-        tk.Button(hdr, text="✓ שמור", bg=GREEN, fg=BG, relief="flat",
+        tk.Button(hdr, text=rtl("✓ שמור"), bg=GREEN, fg=BG, relief="flat",
                   font=(FONT, 9, "bold"), cursor="hand2",
                   command=self._save_and_close).pack(side="left", padx=(0, 6))
-        tk.Button(hdr, text="✕ ביטול", bg=CARD, fg=SUBTEXT, relief="flat",
+        tk.Button(hdr, text=rtl("✕ ביטול"), bg=CARD, fg=SUBTEXT, relief="flat",
                   font=(FONT, 9), cursor="hand2",
                   command=self._cancel_edit).pack(side="left")
 
@@ -367,7 +377,7 @@ class Widget(tk.Tk):
         sf = scroll_frame
 
         # ── פרויקטים ──
-        tk.Label(sf, text="פרויקטים", bg=BG, fg=SUBTEXT,
+        tk.Label(sf, text=rtl("פרויקטים"), bg=BG, fg=SUBTEXT,
                  font=(FONT, 8, "bold"), anchor="e").pack(fill="x", pady=(0, 4))
 
         self._proj_rows = []
@@ -376,14 +386,14 @@ class Widget(tk.Tk):
         for p_data in data.get("projects", []):
             self._add_project_row(p_data)
 
-        tk.Button(sf, text="＋ פרויקט חדש", bg=CARD, fg=ACCENT, relief="flat",
+        tk.Button(sf, text=rtl("＋ פרויקט חדש"), bg=CARD, fg=ACCENT, relief="flat",
                   font=(FONT, 9), cursor="hand2", anchor="e",
                   command=lambda: self._add_project_row()).pack(fill="x", pady=(4, 0))
 
         tk.Frame(sf, bg=BORDER, height=1).pack(fill="x", pady=8)
 
         # ── הערות ──
-        tk.Label(sf, text="הערות", bg=BG, fg=SUBTEXT,
+        tk.Label(sf, text=rtl("הערות"), bg=BG, fg=SUBTEXT,
                  font=(FONT, 8, "bold"), anchor="e").pack(fill="x", pady=(0, 4))
 
         self._note_rows = []
@@ -392,7 +402,7 @@ class Widget(tk.Tk):
         for note in data.get("notes", []):
             self._add_note_row(note)
 
-        tk.Button(sf, text="＋ הערה חדשה", bg=CARD, fg=ACCENT, relief="flat",
+        tk.Button(sf, text=rtl("＋ הערה חדשה"), bg=CARD, fg=ACCENT, relief="flat",
                   font=(FONT, 9), cursor="hand2", anchor="e",
                   command=lambda: self._add_note_row()).pack(fill="x", pady=(4, 0))
 
@@ -518,11 +528,11 @@ class Widget(tk.Tk):
                      font=(FONT, 7)).pack(side="right", padx=(4, 0))
             tf = tk.Frame(pf, bg=CARD)
             tf.pack(side="right", fill="x", expand=True)
-            tk.Label(tf, text=p.get("title", ""), bg=CARD, fg=TEXT,
+            tk.Label(tf, text=rtl(p.get("title", "")), bg=CARD, fg=TEXT,
                      font=(FONT, 10, "bold"), anchor="e",
                      justify="right").pack(fill="x")
             if p.get("desc"):
-                tk.Label(tf, text=p["desc"], bg=CARD, fg=DIM,
+                tk.Label(tf, text=rtl(p["desc"]), bg=CARD, fg=DIM,
                          font=(FONT, 8), anchor="e",
                          justify="right").pack(fill="x")
 
@@ -533,7 +543,7 @@ class Widget(tk.Tk):
             row.pack(fill="x", pady=1)
             tk.Label(row, text="›", bg=BG, fg=ACCENT,
                      font=(FONT, 11, "bold")).pack(side="right", padx=(4, 0))
-            tk.Label(row, text=note, bg=BG, fg=TEXT,
+            tk.Label(row, text=rtl(note), bg=BG, fg=TEXT,
                      font=(FONT, 10), anchor="e",
                      justify="right").pack(side="right", fill="x", expand=True)
 
@@ -548,8 +558,8 @@ class Widget(tk.Tk):
         self.after(3_600_000, self._refresh_data)
 
     def _update_ui(self, hdate, parasha, zmanim):
-        if hdate:   self.lbl_hdate.config(text=hdate)
-        if parasha: self.lbl_parasha.config(text=parasha)
+        if hdate:   self.lbl_hdate.config(text=rtl(hdate))
+        if parasha: self.lbl_parasha.config(text=rtl(parasha))
         for name, (val, _) in zmanim.items():
             if name in self.zmanim_vals:
                 self.zmanim_vals[name].config(text=val)
@@ -560,7 +570,7 @@ class Widget(tk.Tk):
         now = time.strftime("%H:%M:%S")
         day = DAYS.get(time.strftime("%A"), "")
         self.lbl_clock.config(text=now)
-        self.lbl_gdate.config(text=f"יום {day}  {time.strftime('%d/%m/%Y')}")
+        self.lbl_gdate.config(text=rtl(f"יום {day}  {time.strftime('%d/%m/%Y')}"))
         self.after(1000, self._tick)
 
     # ── מזעור / פתיחה ────────────────────────────────────────
