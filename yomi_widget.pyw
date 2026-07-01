@@ -3,15 +3,27 @@ import urllib.request, json, threading, time, sys, os, ctypes, math, subprocess
 from datetime import date
 from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
+RLE = "\u202b"  # Right-to-Left Embedding
+PDF = "\u202c"  # Pop Directional Formatting
+
 try:
     from bidi.algorithm import get_display as _bidi_display
 except ImportError:
     _bidi_display = None
 
+# Windows Tk 8.6+ renders logical-order Hebrew via Uniscribe.
+# python-bidi reorders chars for dumb LTR renderers — using both reverses text.
+_USE_BIDI = sys.platform != "win32" and _bidi_display is not None
+
 def rtl(text):
-    if not text or _bidi_display is None:
+    if not text:
         return text
-    return _bidi_display(str(text))
+    s = str(text)
+    if _USE_BIDI:
+        return _bidi_display(s)
+    if sys.platform == "win32":
+        return f"{RLE}{s}{PDF}"
+    return s
 
 __version__ = "1.0.0"
 __author__  = "David Patlas"
@@ -242,6 +254,7 @@ class Widget(tk.Tk):
             ("✕", RED,     self._close),
             ("—", SUBTEXT, self._toggle_min),
             ("✎", GOLD,    self._open_editor),
+            ("📂", GREEN,   self._open_recent_files),
         ]:
             btn = tk.Label(bar, text=f" {txt} ", bg=CARD, fg=fg,
                            font=(FONT, 11), cursor="hand2")
@@ -315,6 +328,22 @@ class Widget(tk.Tk):
         self._notes_frame.pack(fill="x")
 
         self._reload_data()
+
+        self._sep(c)
+
+        rf_hdr = tk.Frame(c, bg=BG)
+        rf_hdr.pack(fill="x", pady=(0, 4))
+        tk.Label(rf_hdr, text=rtl("קבצים אחרונים"), bg=BG, fg=SUBTEXT,
+                 font=(FONT, 8, "bold"), anchor="e").pack(side="right", fill="x", expand=True)
+        rf_btn = tk.Label(rf_hdr, text=" ↻ ", bg=CARD, fg=ACCENT,
+                           font=(FONT, 9), cursor="hand2")
+        rf_btn.pack(side="left")
+        rf_btn.bind("<Button-1>", lambda e: self._refresh_recent_files())
+
+        self._recent_frame = tk.Frame(c, bg=BG)
+        self._recent_frame.pack(fill="x")
+        self.after(1500, self._refresh_recent_files)
+        self.after(120_000, self._schedule_recent_refresh)
 
         self._sep(c)
 
@@ -563,6 +592,50 @@ class Widget(tk.Tk):
         for name, (val, _) in zmanim.items():
             if name in self.zmanim_vals:
                 self.zmanim_vals[name].config(text=val)
+
+    def _open_recent_files(self):
+        import webbrowser
+        webbrowser.open("http://localhost:8082/recent-files.html")
+
+    def _schedule_recent_refresh(self):
+        self._refresh_recent_files()
+        self.after(120_000, self._schedule_recent_refresh)
+
+    def _refresh_recent_files(self):
+        def load():
+            data = fetch("http://127.0.0.1:8082/api/files?days=3&limit=5&refresh=0")
+            files = (data or {}).get("files", []) if data else []
+            self.after(0, lambda: self._render_recent_files(files))
+        threading.Thread(target=load, daemon=True).start()
+
+    def _render_recent_files(self, files):
+        for w in self._recent_frame.winfo_children():
+            w.destroy()
+        if not files:
+            tk.Label(self._recent_frame, text=rtl("שרת קבצים לא פעיל"),
+                     bg=BG, fg=DIM, font=(FONT, 8), anchor="e",
+                     cursor="hand2").pack(fill="x")
+            return
+        for f in files[:4]:
+            row = tk.Frame(self._recent_frame, bg=CARD, pady=3, padx=6)
+            row.pack(fill="x", pady=1)
+            row.bind("<Button-1>", lambda e, p=f.get("path", ""): self._open_recent_path(p))
+            tk.Label(row, text=f.get("project_icon", "📄"), bg=CARD, fg=TEXT,
+                     font=(FONT, 9)).pack(side="right", padx=(4, 0))
+            info = tk.Frame(row, bg=CARD)
+            info.pack(side="right", fill="x", expand=True)
+            tk.Label(info, text=rtl(f.get("name", "")), bg=CARD, fg=TEXT,
+                     font=(FONT, 9, "bold"), anchor="e").pack(fill="x")
+            tk.Label(info, text=rtl(f.get("project", "")), bg=CARD, fg=DIM,
+                     font=(FONT, 7), anchor="e").pack(fill="x")
+
+    def _open_recent_path(self, path):
+        if not path:
+            return
+        try:
+            os.startfile(path)
+        except OSError:
+            self._open_recent_files()
 
     def _tick(self):
         DAYS = {"Sunday":"ראשון","Monday":"שני","Tuesday":"שלישי",
